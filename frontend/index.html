@@ -1,0 +1,1516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>High-Performance Domain-Agnostic RAG Telemetry Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: #0b0c10;
+            --card-bg: rgba(22, 24, 35, 0.7);
+            --card-border: rgba(255, 255, 255, 0.06);
+            --primary: #9d4edd;
+            --primary-glow: rgba(157, 78, 221, 0.3);
+            --secondary: #3a86c8;
+            --secondary-glow: rgba(58, 134, 200, 0.3);
+            --accent: #06d6a0;
+            --accent-glow: rgba(6, 214, 160, 0.3);
+            --warning: #ffb703;
+            --text-main: #f1f3f9;
+            --text-muted: #8b9bb4;
+            --font-display: 'Outfit', sans-serif;
+            --font-body: 'Plus Jakarta Sans', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            --panel-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            --active-glow: 0 0 15px var(--accent);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(at 10% 20%, rgba(157, 78, 221, 0.08) 0px, transparent 50%),
+                radial-gradient(at 90% 80%, rgba(58, 134, 200, 0.08) 0px, transparent 50%);
+            color: var(--text-main);
+            font-family: var(--font-body);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 3rem;
+            border-bottom: 1px solid var(--card-border);
+            background: rgba(11, 12, 16, 0.8);
+            backdrop-filter: blur(10px);
+            z-index: 100;
+            position: sticky;
+            top: 0;
+        }
+
+        .logo-section {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+
+        .logo-icon {
+            width: 2.2rem;
+            height: 2.2rem;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-display);
+            font-weight: 800;
+            font-size: 1.2rem;
+            box-shadow: 0 0 15px rgba(157, 78, 221, 0.4);
+        }
+
+        h1 {
+            font-family: var(--font-display);
+            font-size: 1.4rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(90deg, #f1f3f9, #8b9bb4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-badge {
+            background: rgba(6, 214, 160, 0.1);
+            border: 1px solid var(--accent);
+            color: var(--accent);
+            padding: 0.3rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            box-shadow: 0 0 10px rgba(6, 214, 160, 0.15);
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            background-color: var(--accent);
+            border-radius: 50%;
+            animation: pulse 1.8s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.9); opacity: 0.6; }
+            50% { transform: scale(1.3); opacity: 1; }
+            100% { transform: scale(0.9); opacity: 0.6; }
+        }
+
+        main {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 320px 1fr 360px;
+            gap: 1.5rem;
+            padding: 1.5rem 2.5rem;
+            max-width: 1920px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .dashboard-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            backdrop-filter: blur(12px);
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--panel-shadow);
+            overflow: hidden;
+            transition: border-color 0.3s ease;
+        }
+
+        .dashboard-panel:hover {
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .panel-header {
+            padding: 1.2rem;
+            border-bottom: 1px solid var(--card-border);
+            font-family: var(--font-display);
+            font-weight: 600;
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-main);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .panel-body {
+            padding: 1.2rem;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+            overflow-y: auto;
+        }
+
+        /* Forms & Interactive Items */
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+        }
+
+        select, input, textarea {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            color: var(--text-main);
+            padding: 0.75rem;
+            font-family: var(--font-body);
+            font-size: 0.85rem;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        select:focus, input:focus, textarea:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 8px var(--primary-glow);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .suggested-queries {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .suggestion-btn {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            color: var(--text-muted);
+            padding: 0.6rem 0.8rem;
+            text-align: left;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .suggestion-btn:hover {
+            color: var(--text-main);
+            background: rgba(157, 78, 221, 0.1);
+            border-color: var(--primary);
+        }
+
+        .action-btn {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border: none;
+            border-radius: 8px;
+            color: var(--text-main);
+            font-family: var(--font-display);
+            font-weight: 600;
+            font-size: 0.9rem;
+            padding: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(157, 78, 221, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .action-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(157, 78, 221, 0.4);
+            filter: brightness(1.1);
+        }
+
+        .sec-btn {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--card-border);
+            box-shadow: none;
+        }
+
+        .sec-btn:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(255, 255, 255, 0.2);
+            transform: none;
+            box-shadow: none;
+        }
+
+        .danger-btn {
+            background: rgba(239, 71, 111, 0.1);
+            border: 1px solid #ef476f;
+            color: #ef476f;
+            box-shadow: none;
+        }
+
+        .danger-btn:hover {
+            background: rgba(239, 71, 111, 0.2);
+            box-shadow: 0 4px 10px rgba(239, 71, 111, 0.2);
+            transform: translateY(-1px);
+        }
+
+        /* Middle Column - Ingestion Outputs & Live Pipeline Diagram */
+        .query-section {
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+            height: 100%;
+        }
+
+        .response-container {
+            background: rgba(255, 255, 255, 0.015);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 1.2rem;
+            flex: 1;
+            overflow-y: auto;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            min-height: 250px;
+        }
+
+        .response-placeholder {
+            color: var(--text-muted);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            gap: 0.8rem;
+            text-align: center;
+        }
+
+        .response-placeholder svg {
+            width: 3rem;
+            height: 3rem;
+            stroke: var(--text-muted);
+            opacity: 0.4;
+        }
+
+        .markdown-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1rem 0;
+            font-size: 0.85rem;
+        }
+
+        .markdown-content table th, .markdown-content table td {
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 0.6rem 0.8rem;
+            text-align: left;
+        }
+
+        .markdown-content table th {
+            background: rgba(255, 255, 255, 0.03);
+            font-weight: 600;
+        }
+
+        .markdown-content h3 {
+            margin-top: 1rem;
+            font-family: var(--font-display);
+            color: var(--secondary);
+            font-size: 1rem;
+        }
+
+        .markdown-content ul {
+            padding-left: 1.2rem;
+            margin: 0.5rem 0;
+        }
+
+        .markdown-content li {
+            margin-bottom: 0.4rem;
+        }
+
+        .markdown-content strong {
+            color: var(--primary);
+        }
+
+        .citations-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            padding-top: 0.8rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .citation-tag {
+            background: rgba(58, 134, 200, 0.1);
+            border: 1px solid var(--secondary);
+            color: var(--secondary);
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-family: var(--font-mono);
+            display: flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+
+        /* Flow Diagram Container */
+        .diagram-container {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 1rem;
+            position: relative;
+            min-height: 280px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .pipeline-svg {
+            width: 100%;
+            max-width: 760px;
+            height: auto;
+        }
+
+        .svg-node {
+            fill: #1a1c29;
+            stroke: var(--card-border);
+            stroke-width: 1.5;
+            transition: all 0.3s ease;
+        }
+
+        .svg-node.active {
+            stroke: var(--accent);
+            fill: rgba(6, 214, 160, 0.1);
+            filter: drop-shadow(0px 0px 8px var(--accent-glow));
+            stroke-width: 2.5;
+        }
+
+        .svg-node.active-routing {
+            stroke: var(--primary);
+            fill: rgba(157, 78, 221, 0.1);
+            filter: drop-shadow(0px 0px 8px var(--primary-glow));
+            stroke-width: 2.5;
+        }
+
+        .svg-node.active-route-a {
+            stroke: var(--secondary);
+            fill: rgba(58, 134, 200, 0.15);
+            filter: drop-shadow(0px 0px 8px var(--secondary-glow));
+            stroke-width: 2.5;
+        }
+
+        .svg-node.active-route-b {
+            stroke: var(--primary);
+            fill: rgba(157, 78, 221, 0.15);
+            filter: drop-shadow(0px 0px 8px var(--primary-glow));
+            stroke-width: 2.5;
+        }
+
+        .svg-node.active-shortcircuit {
+            stroke: var(--warning);
+            fill: rgba(255, 183, 3, 0.15);
+            filter: drop-shadow(0px 0px 8px rgba(255, 183, 3, 0.3));
+            stroke-width: 2.5;
+        }
+
+        .svg-text {
+            fill: var(--text-muted);
+            font-family: var(--font-display);
+            font-size: 10px;
+            font-weight: 500;
+            text-anchor: middle;
+            pointer-events: none;
+            transition: fill 0.3s ease;
+        }
+
+        .svg-text.active {
+            fill: var(--text-main);
+            font-weight: 600;
+        }
+
+        .svg-link {
+            stroke: rgba(255, 255, 255, 0.08);
+            stroke-width: 1.5;
+            fill: none;
+            transition: stroke 0.3s ease;
+        }
+
+        .svg-link.active-flow {
+            stroke: var(--accent);
+            stroke-width: 2.5;
+        }
+
+        .svg-link.active-flow-a {
+            stroke: var(--secondary);
+            stroke-width: 2.5;
+        }
+
+        .svg-link.active-flow-b {
+            stroke: var(--primary);
+            stroke-width: 2.5;
+        }
+
+        /* Right Column - Stats */
+        .telemetry-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            padding: 0.5rem 0;
+            font-size: 0.85rem;
+        }
+
+        .telemetry-row:last-child {
+            border-bottom: none;
+        }
+
+        .telemetry-val {
+            font-family: var(--font-mono);
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .savings-container {
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 1rem;
+        }
+
+        .savings-header {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .savings-bar-outer {
+            height: 10px;
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 5px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .savings-bar-inner {
+            height: 100%;
+            background: linear-gradient(90deg, var(--secondary), var(--accent));
+            border-radius: 5px;
+            width: 0%;
+            transition: width 1.2s cubic-bezier(0.1, 0.8, 0.2, 1);
+        }
+
+        .savings-pct {
+            color: var(--accent);
+            font-family: var(--font-mono);
+            font-weight: 700;
+        }
+
+        .metrics-card {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.8rem;
+        }
+
+        .metric-mini {
+            background: rgba(255, 255, 255, 0.015);
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            padding: 0.8rem;
+            text-align: center;
+        }
+
+        .metric-mini-val {
+            font-size: 1.1rem;
+            font-family: var(--font-mono);
+            font-weight: 700;
+            color: var(--primary);
+            margin-top: 0.2rem;
+        }
+
+        .metric-mini-label {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .logs-panel {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 0.8rem;
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            height: 180px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+            scroll-behavior: smooth;
+        }
+
+        .log-entry {
+            line-height: 1.4;
+            border-left: 2px solid rgba(255, 255, 255, 0.1);
+            padding-left: 0.4rem;
+        }
+
+        .log-time {
+            color: var(--secondary);
+        }
+
+        .log-info {
+            color: var(--text-muted);
+        }
+
+        .log-success {
+            color: var(--accent);
+        }
+
+        .log-warn {
+            color: var(--warning);
+        }
+
+        .log-err {
+            color: #ef476f;
+        }
+
+        /* Modal Overlay for custom ingestion */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(5px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 500;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal.open {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal-content {
+            background: #14151f;
+            border: 1px solid var(--card-border);
+            width: 500px;
+            max-width: 90%;
+            border-radius: 16px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.8rem;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-section">
+            <div class="logo-icon">Ω</div>
+            <div>
+                <h1>High-Performance RAG</h1>
+                <p style="font-size: 0.65rem; color: var(--text-muted); font-family: var(--font-mono); letter-spacing: 0.5px;">SUB-SECOND MULTI-TENANT RETRIEVAL</p>
+            </div>
+        </div>
+        <div style="display: flex; gap: 1rem; align-items: center;">
+            <div class="status-badge">
+                <div class="status-dot"></div>
+                <span>FASTAPI TELEMETRY SERVER ONLINE</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- LEFT PANEL: Controls & Ingestion -->
+        <div class="dashboard-panel">
+            <div class="panel-header">
+                <span>Query Console</span>
+            </div>
+            <div class="panel-body">
+                <div class="form-group">
+                    <label>Tenant Identity</label>
+                    <select id="tenantSelect">
+                        <option value="tenant_alpha">Tenant Alpha (Authorized)</option>
+                        <option value="tenant_beta">Tenant Beta (Isolated)</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>User Access Role</label>
+                    <select id="roleSelect">
+                        <option value="viewer">Viewer (Read-only)</option>
+                        <option value="admin">System Administrator</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Interactive Query</label>
+                    <textarea id="queryInput" rows="3" placeholder="Enter your system design query..."></textarea>
+                </div>
+
+                <button class="action-btn" id="sendBtn">
+                    <svg style="width: 1.1rem; height: 1.1rem; fill: currentColor;" viewBox="0 0 24 24"><path d="M2,21L23,12L2,3V10L17,12L2,14V21Z"/></svg>
+                    <span>Run Optimized Query</span>
+                </button>
+
+                <div class="suggested-queries">
+                    <label>Suggested System Queries</label>
+                    <button class="suggestion-btn" data-query="What was the Q3 2024 total ingestion infrastructure cost?">
+                        💰 What was the Q3 2024 total ingestion cost?
+                    </button>
+                    <button class="suggestion-btn" data-query="How does the multi-tenant semantic cache secure data?">
+                        🔒 How does the semantic cache secure data?
+                    </button>
+                    <button class="suggestion-btn" data-query="Explain Route A fact lookup vs Route B conceptual search.">
+                        🧭 Route A Fact vs Route B Conceptual Search
+                    </button>
+                    <button class="suggestion-btn" data-query="What is the RAM footprint benefit of decoupled dual storage?">
+                        💾 Memory benefits of decoupled dual storage
+                    </button>
+                </div>
+
+                <div style="margin-top: auto; border-top: 1px solid var(--card-border); padding-top: 1.2rem; display: flex; flex-direction: column; gap: 0.6rem;">
+                    <button class="action-btn sec-btn" id="openIngestModalBtn">
+                        <svg style="width: 1rem; height: 1rem; stroke: currentColor; fill: none; stroke-width: 2;" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                        <span>Ingest New Document</span>
+                    </button>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                        <button class="action-btn sec-btn danger-btn" style="font-size: 0.75rem;" id="clearCacheBtn">Clear Cache</button>
+                        <button class="action-btn sec-btn danger-btn" style="font-size: 0.75rem;" id="resetDbBtn">Reset DB</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MIDDLE PANEL: Live Telemetry & Flow Diagram -->
+        <div class="query-section">
+            <!-- Flow Chart visualization -->
+            <div class="dashboard-panel" style="flex: 0 0 auto;">
+                <div class="panel-header">
+                    <span>Level-1 DFD Process Tracker (Real-time Flow)</span>
+                </div>
+                <div class="diagram-container">
+                    <svg class="pipeline-svg" viewBox="0 0 760 260">
+                        <!-- Connecting arrows / paths -->
+                        <!-- Cache Miss Flow -->
+                        <path id="link-q-cache" class="svg-link" d="M 50 130 H 130" />
+                        <path id="link-cache-hit" class="svg-link" d="M 170 130 V 220 H 680" />
+                        <path id="link-cache-miss" class="svg-link" d="M 210 130 H 260" />
+                        
+                        <!-- Router to Route A/B -->
+                        <path id="link-router-a" class="svg-link" d="M 300 105 L 340 50 H 370" />
+                        <path id="link-router-b" class="svg-link" d="M 300 155 L 340 210 H 370" />
+                        
+                        <!-- Route A to Assembler -->
+                        <path id="link-a-hot" class="svg-link" d="M 450 50 H 510" />
+                        <path id="link-hot-a-rerank" class="svg-link" d="M 590 50 H 640 V 105 L 670 130" />
+                        
+                        <!-- Route B to Assembler -->
+                        <path id="link-b-hot" class="svg-link" d="M 450 210 H 490" />
+                        <path id="link-hot-cascade" class="svg-link" d="M 550 210 H 580" />
+                        <path id="link-cascade-b-rerank" class="svg-link" d="M 640 210 H 650 V 155 L 670 130" />
+                        
+                        <!-- Assembler to LLM -->
+                        <path id="link-assembler-compress" class="svg-link" d="M 700 155 V 195 L 720 205" />
+                        <path id="link-compress-llm" class="svg-link" d="M 720 215 H 740" />
+
+                        <!-- Node Elements -->
+                        <!-- Input Query -->
+                        <circle id="node-query" class="svg-node" cx="50" cy="130" r="18" />
+                        <text class="svg-text" x="50" y="134">QUERY</text>
+                        
+                        <!-- Semantic Cache -->
+                        <rect id="node-cache" class="svg-node" x="130" y="105" width="80" height="50" rx="8" />
+                        <text class="svg-text" x="170" y="128">SEMANTIC</text>
+                        <text class="svg-text" x="170" y="142">CACHE</text>
+                        
+                        <!-- Semantic Router -->
+                        <polygon id="node-router" class="svg-node" points="260,130 300,100 340,130 300,160" />
+                        <text class="svg-text" x="300" y="134">ROUTER</text>
+                        
+                        <!-- Route A Processes -->
+                        <rect id="node-extractor" class="svg-node" x="370" y="25" width="80" height="50" rx="6" />
+                        <text class="svg-text" x="410" y="48">METADATA</text>
+                        <text class="svg-text" x="410" y="60">EXTRACT</text>
+                        
+                        <rect id="node-db-hot-a" class="svg-node" x="510" y="25" width="80" height="50" rx="6" />
+                        <text class="svg-text" x="550" y="48">HARD FILTER</text>
+                        <text class="svg-text" x="550" y="60">HOT VEC</text>
+
+                        <!-- Route B Processes -->
+                        <rect id="node-hybrid" class="svg-node" x="370" y="185" width="80" height="50" rx="6" />
+                        <text class="svg-text" x="410" y="208">HYBRID</text>
+                        <text class="svg-text" x="410" y="220">VEC+BM25</text>
+                        
+                        <rect id="node-cascade-s1" class="svg-node" x="490" y="185" width="60" height="50" rx="6" />
+                        <text class="svg-text" x="520" y="208">ONNX</text>
+                        <text class="svg-text" x="520" y="220">STAGE 1</text>
+                        
+                        <rect id="node-cascade-s2" class="svg-node" x="580" y="185" width="60" height="50" rx="6" />
+                        <text class="svg-text" x="610" y="208">HEAVY</text>
+                        <text class="svg-text" x="610" y="220">STAGE 2</text>
+                        
+                        <!-- Context Assembler & Stitcher -->
+                        <rect id="node-assembler" class="svg-node" x="660" y="105" width="80" height="50" rx="8" />
+                        <text class="svg-text" x="700" y="128">CONTEXT</text>
+                        <text class="svg-text" x="700" y="142">STITCHER</text>
+                        
+                        <!-- LLMLingua-2 Compressor -->
+                        <circle id="node-compressor" class="svg-node" cx="720" cy="210" r="16" />
+                        <text class="svg-text" x="720" y="214" style="font-size: 8px;">COMP</text>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Streaming Response Outputs -->
+            <div class="dashboard-panel" style="flex: 1;">
+                <div class="panel-header">
+                    <span>vLLM Output Stream</span>
+                    <span style="font-family: var(--font-mono); font-size: 0.75rem; text-transform: none; color: var(--accent);" id="responseMeta"></span>
+                </div>
+                <div class="panel-body" style="padding: 0;">
+                    <div class="response-container" id="responseContainer">
+                        <div class="response-placeholder" id="placeholder">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                            </svg>
+                            <span>Trigger a query from the left console to inspect telemetry logs, latency statistics, and token streaming.</span>
+                        </div>
+                        <div class="markdown-content" id="streamText" style="display: none;"></div>
+                        <div class="citations-container" id="citations" style="display: none;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL: Analytics & Telemetry -->
+        <div class="dashboard-panel">
+            <div class="panel-header">
+                <span>System Telemetry</span>
+            </div>
+            <div class="panel-body">
+                <div>
+                    <label>Database Diagnostics</label>
+                    <div class="telemetry-row">
+                        <span>RAM Hot Vectors (Child chunks)</span>
+                        <span class="telemetry-val" id="telemetryHotCount">-</span>
+                    </div>
+                    <div class="telemetry-row">
+                        <span>Disk Warm Parent Docs</span>
+                        <span class="telemetry-val" id="telemetryWarmCount">-</span>
+                    </div>
+                    <div class="telemetry-row">
+                        <span>Active Cache Signatures</span>
+                        <span class="telemetry-val" id="telemetryCacheCount">-</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label>Query Pipeline Latency</label>
+                    <div class="telemetry-row">
+                        <span>Cache Check</span>
+                        <span class="telemetry-val" id="latencyCache">-</span>
+                    </div>
+                    <div class="telemetry-row">
+                        <span>Semantic Routing</span>
+                        <span class="telemetry-val" id="latencyRouting">-</span>
+                    </div>
+                    <div class="telemetry-row">
+                        <span>Retrieval & Re-rank</span>
+                        <span class="telemetry-val" id="latencyRetrieval">-</span>
+                    </div>
+                    <div class="telemetry-row">
+                        <span>Warm KV Disk Fetch</span>
+                        <span class="telemetry-val" id="latencyWarmFetch">-</span>
+                    </div>
+                    <div class="telemetry-row">
+                        <span>Paragraph Stitching</span>
+                        <span class="telemetry-val" id="latencyStitch">-</span>
+                    </div>
+                    <div class="telemetry-row">
+                        <span>Context Compression</span>
+                        <span class="telemetry-val" id="latencyCompress">-</span>
+                    </div>
+                    <div class="telemetry-row" style="border-top: 1px solid rgba(255, 255, 255, 0.1); font-weight: 700; margin-top: 0.3rem;">
+                        <span>Pipeline Retrieval Time</span>
+                        <span class="telemetry-val" id="latencyTotal" style="color: var(--primary);">-</span>
+                    </div>
+                </div>
+
+                <div class="savings-container">
+                    <div class="savings-header">
+                        <span>RAM FOOTPRINT SAVINGS (SQ8)</span>
+                        <span class="savings-pct" id="ramSavingsPct">85.4%</span>
+                    </div>
+                    <div class="savings-bar-outer">
+                        <div class="savings-bar-inner" id="ramSavingsBar" style="width: 85.4%;"></div>
+                    </div>
+                    <div class="metrics-card" style="margin-top: 0.3rem;">
+                        <div class="metric-mini">
+                            <div class="metric-mini-label">Standard RAG</div>
+                            <div class="metric-mini-val" style="color: var(--text-muted);" id="ramStandardVal">10.0 GB</div>
+                        </div>
+                        <div class="metric-mini">
+                            <div class="metric-mini-label">Optimized RAG</div>
+                            <div class="metric-mini-val" id="ramOptVal">1.46 GB</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="savings-container" id="compressionSection" style="display: none;">
+                    <div class="savings-header">
+                        <span>PROMPT COMPRESSION RATIO</span>
+                        <span class="savings-pct" id="compressionSavingsPct">0%</span>
+                    </div>
+                    <div class="savings-bar-outer">
+                        <div class="savings-bar-inner" id="compressionBar" style="background: linear-gradient(90deg, var(--primary), var(--secondary)); width: 0%;"></div>
+                    </div>
+                    <div class="metrics-card" style="margin-top: 0.3rem;">
+                        <div class="metric-mini">
+                            <div class="metric-mini-label">Raw Tokens</div>
+                            <div class="metric-mini-val" style="color: var(--text-muted);" id="compOriginalVal">0</div>
+                        </div>
+                        <div class="metric-mini">
+                            <div class="metric-mini-label">Compressed</div>
+                            <div class="metric-mini-val" style="color: var(--secondary);" id="compCompressedVal">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label>Pipeline Console Logs</label>
+                    <div class="logs-panel" id="logsPanel">
+                        <div class="log-entry"><span class="log-time">[00:00:00]</span> <span class="log-info">Telemetry client initialized. Default docs loaded.</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- INGEST MODAL -->
+    <div class="modal" id="ingestModal">
+        <div class="modal-content">
+            <h3 style="font-family: var(--font-display); color: var(--text-main); font-size: 1.2rem;">Ingest Document Chunking Engine</h3>
+            
+            <!-- Tab switches -->
+            <div style="display: flex; gap: 0.8rem; margin: 0.5rem 0 0.8rem;">
+                <button class="suggestion-btn" id="tabText" style="flex: 1; text-align: center; border-color: var(--primary); color: var(--text-main); background: rgba(157, 78, 221, 0.05); font-weight: 600;">Paste Content</button>
+                <button class="suggestion-btn" id="tabFile" style="flex: 1; text-align: center; font-weight: 600;">Upload PDF/DOCX</button>
+            </div>
+            
+            <!-- Paste Text Segment -->
+            <div id="ingestTextSection" style="display: flex; flex-direction: column; gap: 1rem;">
+                <div class="form-group">
+                    <label>Document Filename</label>
+                    <input type="text" id="ingestDocName" placeholder="e.g. system_architecture_addendum.md" value="architecture_addendum.md">
+                </div>
+                <div class="form-group">
+                    <label>Document Content (Paragraphs split by newlines)</label>
+                    <textarea id="ingestContent" rows="6" placeholder="Type document paragraphs here..."></textarea>
+                </div>
+            </div>
+
+            <!-- Upload File Segment -->
+            <div id="ingestFileSection" style="display: none; flex-direction: column; gap: 1rem;">
+                <div class="form-group" style="border: 2px dashed rgba(255,255,255,0.15); border-radius: 10px; padding: 2rem; text-align: center; background: rgba(255,255,255,0.01); transition: border-color 0.3s; cursor: pointer;" id="dropZone">
+                    <svg style="width: 2.5rem; height: 2.5rem; stroke: var(--text-muted); stroke-width: 1.5; margin: 0 auto 0.8rem; display: block;" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5a4.5 4.5 0 01-1.41-8.775 5.25 5.25 0 0110.233-2.33 3 3 0 013.758 3.848A3.752 3.752 0 0118 19.5H6.75z"/></svg>
+                    <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 500;" id="fileLabel">Click to select or drop a PDF, DOCX, or text file</span>
+                    <input type="file" id="ingestFileInput" accept=".pdf,.docx,.doc,.txt,.md" style="display: none;">
+                </div>
+            </div>
+            
+            <div class="modal-actions">
+                <button class="action-btn sec-btn" id="closeIngestModalBtn">Cancel</button>
+                <button class="action-btn" id="submitIngestBtn">Ingest & Chunk</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const queryInput = document.getElementById("queryInput");
+        const tenantSelect = document.getElementById("tenantSelect");
+        const roleSelect = document.getElementById("roleSelect");
+        const sendBtn = document.getElementById("sendBtn");
+        const placeholder = document.getElementById("placeholder");
+        const streamText = document.getElementById("streamText");
+        const citationsDiv = document.getElementById("citations");
+        const responseMeta = document.getElementById("responseMeta");
+        const logsPanel = document.getElementById("logsPanel");
+        
+        // Latency Fields
+        const latencyCache = document.getElementById("latencyCache");
+        const latencyRouting = document.getElementById("latencyRouting");
+        const latencyRetrieval = document.getElementById("latencyRetrieval");
+        const latencyWarmFetch = document.getElementById("latencyWarmFetch");
+        const latencyStitch = document.getElementById("latencyStitch");
+        const latencyCompress = document.getElementById("latencyCompress");
+        const latencyTotal = document.getElementById("latencyTotal");
+        
+        // Stats Fields
+        const telemetryHotCount = document.getElementById("telemetryHotCount");
+        const telemetryWarmCount = document.getElementById("telemetryWarmCount");
+        const telemetryCacheCount = document.getElementById("telemetryCacheCount");
+        const ramSavingsPct = document.getElementById("ramSavingsPct");
+        const ramSavingsBar = document.getElementById("ramSavingsBar");
+        const ramStandardVal = document.getElementById("ramStandardVal");
+        const ramOptVal = document.getElementById("ramOptVal");
+        
+        // Compression Fields
+        const compressionSection = document.getElementById("compressionSection");
+        const compressionSavingsPct = document.getElementById("compressionSavingsPct");
+        const compressionBar = document.getElementById("compressionBar");
+        const compOriginalVal = document.getElementById("compOriginalVal");
+        const compCompressedVal = document.getElementById("compCompressedVal");
+        
+        // Modals
+        const ingestModal = document.getElementById("ingestModal");
+        const openIngestModalBtn = document.getElementById("openIngestModalBtn");
+        const closeIngestModalBtn = document.getElementById("closeIngestModalBtn");
+        const submitIngestBtn = document.getElementById("submitIngestBtn");
+        
+        // Ingestion tabs and sections
+        const tabText = document.getElementById("tabText");
+        const tabFile = document.getElementById("tabFile");
+        const ingestTextSection = document.getElementById("ingestTextSection");
+        const ingestFileSection = document.getElementById("ingestFileSection");
+        
+        // Ingestion Text
+        const ingestDocName = document.getElementById("ingestDocName");
+        const ingestContent = document.getElementById("ingestContent");
+        
+        // Ingestion File
+        const dropZone = document.getElementById("dropZone");
+        const fileLabel = document.getElementById("fileLabel");
+        const ingestFileInput = document.getElementById("ingestFileInput");
+        
+        // Clear & Reset buttons
+        const clearCacheBtn = document.getElementById("clearCacheBtn");
+        const resetDbBtn = document.getElementById("resetDbBtn");
+
+        let activeTab = "text"; // "text" or "file"
+        let selectedFile = null;
+
+        // Set up tab switching
+        tabText.addEventListener("click", () => {
+            activeTab = "text";
+            ingestTextSection.style.display = "flex";
+            ingestFileSection.style.display = "none";
+            tabText.style.borderColor = "var(--primary)";
+            tabText.style.color = "var(--text-main)";
+            tabText.style.background = "rgba(157, 78, 221, 0.05)";
+            tabFile.style.borderColor = "var(--card-border)";
+            tabFile.style.color = "var(--text-muted)";
+            tabFile.style.background = "rgba(255, 255, 255, 0.02)";
+        });
+
+        tabFile.addEventListener("click", () => {
+            activeTab = "file";
+            ingestTextSection.style.display = "none";
+            ingestFileSection.style.display = "flex";
+            tabFile.style.borderColor = "var(--primary)";
+            tabFile.style.color = "var(--text-main)";
+            tabFile.style.background = "rgba(157, 78, 221, 0.05)";
+            tabText.style.borderColor = "var(--card-border)";
+            tabText.style.color = "var(--text-muted)";
+            tabText.style.background = "rgba(255, 255, 255, 0.02)";
+        });
+
+        // Dropzone & File actions
+        dropZone.addEventListener("click", () => ingestFileInput.click());
+        
+        ingestFileInput.addEventListener("change", (e) => {
+            if (e.target.files.length > 0) {
+                handleFileSelection(e.target.files[0]);
+            }
+        });
+
+        dropZone.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = "var(--primary)";
+            dropZone.style.background = "rgba(157, 78, 221, 0.05)";
+        });
+
+        dropZone.addEventListener("dragleave", () => {
+            dropZone.style.borderColor = "rgba(255, 255, 255, 0.15)";
+            dropZone.style.background = "rgba(255, 255, 255, 0.01)";
+        });
+
+        dropZone.addEventListener("drop", (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = "rgba(255, 255, 255, 0.15)";
+            dropZone.style.background = "rgba(255, 255, 255, 0.01)";
+            if (e.dataTransfer.files.length > 0) {
+                handleFileSelection(e.dataTransfer.files[0]);
+            }
+        });
+
+        function handleFileSelection(file) {
+            selectedFile = file;
+            fileLabel.innerHTML = `Selected File: <strong style="color:var(--secondary);">${file.name}</strong> (${(file.size / 1024).toFixed(1)} KB)`;
+            addLog(`Selected file for parser: "${file.name}"`, "info");
+        }
+
+        // Set up suggestions
+        document.querySelectorAll(".suggestion-btn").forEach(btn => {
+            // Check that it's not a tab button
+            if (btn.id !== "tabText" && btn.id !== "tabFile") {
+                btn.addEventListener("click", () => {
+                    queryInput.value = btn.getAttribute("data-query");
+                    addLog(`Suggestion selected: "${btn.getAttribute("data-query")}"`, "info");
+                });
+            }
+        });
+
+        // Logging helper
+        function addLog(message, type = "info") {
+            const timeStr = new Date().toTimeString().split(' ')[0];
+            const div = document.createElement("div");
+            div.className = "log-entry";
+            
+            let typeClass = "log-info";
+            if (type === "success") typeClass = "log-success";
+            if (type === "warn") typeClass = "log-warn";
+            if (type === "error") typeClass = "log-err";
+            
+            div.innerHTML = `<span class="log-time">[${timeStr}]</span> <span class="${typeClass}">${message}</span>`;
+            logsPanel.appendChild(div);
+            logsPanel.scrollTop = logsPanel.scrollHeight;
+        }
+
+        // Fetch Telemetry stats
+        async function fetchStats() {
+            try {
+                const res = await fetch("/api/telemetry");
+                const data = await res.json();
+                
+                telemetryHotCount.textContent = data.database_stats.hot_vectors_count;
+                telemetryWarmCount.textContent = data.database_stats.warm_parents_count;
+                telemetryCacheCount.textContent = data.database_stats.semantic_cache_entries;
+                
+                const ram = data.ram_stats;
+                if (ram.num_vectors > 0) {
+                    ramSavingsPct.textContent = ram.reduction_pct + "%";
+                    ramSavingsBar.style.width = ram.reduction_pct + "%";
+                    
+                    // Format to MB/GB
+                    const formatBytes = (b) => {
+                        if (b > 1024 * 1024 * 1024) return (b / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+                        return (b / (1024 * 1024)).toFixed(2) + " MB";
+                    };
+                    
+                    ramStandardVal.textContent = formatBytes(ram.unquantized_bytes);
+                    ramOptVal.textContent = formatBytes(ram.quantized_bytes);
+                }
+            } catch (err) {
+                console.error("Error fetching stats:", err);
+            }
+        }
+
+        // Clear all process lights
+        function clearProcessLights() {
+            document.querySelectorAll(".svg-node").forEach(node => {
+                node.classList.remove("active", "active-routing", "active-route-a", "active-route-b", "active-shortcircuit");
+            });
+            document.querySelectorAll(".svg-link").forEach(link => {
+                link.classList.remove("active-flow", "active-flow-a", "active-flow-b");
+            });
+            document.querySelectorAll(".svg-text").forEach(txt => {
+                txt.classList.remove("active");
+            });
+        }
+
+        // Lighting up processes step by step
+        function animatePipeline(route, options = []) {
+            clearProcessLights();
+            
+            // Query node is always active first
+            document.getElementById("node-query").classList.add("active");
+            document.getElementById("node-cache").classList.add("active");
+            document.getElementById("link-q-cache").classList.add("active-flow");
+            
+            if (route === "Semantic Cache Hit") {
+                setTimeout(() => {
+                    document.getElementById("link-cache-hit").classList.add("active-flow");
+                    document.getElementById("node-assembler").classList.add("active");
+                    addLog("Multi-Tenant Semantic Cache hit resolved in <5ms.", "success");
+                }, 300);
+                return;
+            }
+            
+            // Miss pathway
+            setTimeout(() => {
+                document.getElementById("link-cache-miss").classList.add("active-flow");
+                document.getElementById("node-router").classList.add("active-routing");
+                addLog(`Cache miss. Routing query via Semantic Router...`, "info");
+            }, 300);
+            
+            if (route === "Route A") {
+                setTimeout(() => {
+                    document.getElementById("link-router-a").classList.add("active-flow-a");
+                    document.getElementById("node-extractor").classList.add("active-route-a");
+                    addLog("Route A: Deterministic Fact Route selected. Extracting metadata filters...", "info");
+                }, 700);
+                
+                setTimeout(() => {
+                    document.getElementById("link-a-hot").classList.add("active-flow-a");
+                    document.getElementById("node-db-hot-a").classList.add("active-route-a");
+                    addLog("Applying hard filters on RAM Hot Search Layer...", "info");
+                }, 1100);
+                
+                setTimeout(() => {
+                    document.getElementById("link-hot-a-rerank").classList.add("active-flow-a");
+                    document.getElementById("node-assembler").classList.add("active");
+                    addLog("Direct retrieval to context assembler complete. Stage-1 Re-rank bypassed.", "success");
+                }, 1500);
+            } else if (route === "Route B") {
+                const isShort = options.some(o => o.includes("Short-Circuit"));
+                
+                setTimeout(() => {
+                    document.getElementById("link-router-b").classList.add("active-flow-b");
+                    document.getElementById("node-hybrid").classList.add("active-route-b");
+                    addLog("Route B: Conceptual synthesis route selected. Executing soft Hybrid Search...", "info");
+                }, 700);
+                
+                if (isShort) {
+                    setTimeout(() => {
+                        document.getElementById("node-hybrid").classList.add("active-shortcircuit");
+                        document.getElementById("link-hot-cascade").classList.add("active-flow-b");
+                        document.getElementById("node-assembler").classList.add("active");
+                        addLog("Dynamic search short-circuited: high cosine similarity detected.", "warn");
+                    }, 1100);
+                } else {
+                    setTimeout(() => {
+                        document.getElementById("link-b-hot").classList.add("active-flow-b");
+                        document.getElementById("node-cascade-s1").classList.add("active-route-b");
+                        addLog("Filtering 100 candidate chunks through Stage 1 ONNX Re-ranker...", "info");
+                    }, 1100);
+                    
+                    setTimeout(() => {
+                        document.getElementById("link-hot-cascade").classList.add("active-flow-b");
+                        document.getElementById("node-cascade-s2").classList.add("active-route-b");
+                        addLog("Scoring top 15 chunks via Stage 2 Heavy Cross-Encoder. Document prefetching triggered in parallel.", "info");
+                    }, 1500);
+                    
+                    setTimeout(() => {
+                        document.getElementById("link-cascade-b-rerank").classList.add("active-flow-b");
+                        document.getElementById("node-assembler").classList.add("active");
+                        document.getElementById("node-compressor").classList.add("active");
+                        document.getElementById("link-assembler-compress").classList.add("active-flow-b");
+                        document.getElementById("link-compress-llm").classList.add("active-flow-b");
+                        addLog("Prompt compression completed using LLMLingua-2. Sending context to vLLM...", "success");
+                    }, 1900);
+                }
+            }
+        }
+
+        // Send Query to SSE Stream
+        let eventSource = null;
+
+        async function submitQuery() {
+            const query = queryInput.value.trim();
+            if (!query) {
+                addLog("Cannot submit empty query.", "error");
+                return;
+            }
+
+            const tenant = tenantSelect.value;
+            const role = roleSelect.value;
+
+            // Reset UI
+            placeholder.style.display = "none";
+            streamText.style.display = "block";
+            streamText.innerHTML = "<em>Initializing pipeline retrieval...</em>";
+            citationsDiv.style.display = "none";
+            citationsDiv.innerHTML = "";
+            responseMeta.textContent = "";
+            
+            // Clear latencies
+            const fields = [latencyCache, latencyRouting, latencyRetrieval, latencyWarmFetch, latencyStitch, latencyCompress, latencyTotal];
+            fields.forEach(f => f.textContent = "-");
+            
+            compressionSection.style.display = "none";
+
+            sendBtn.disabled = true;
+            sendBtn.querySelector("span").textContent = "Running...";
+            
+            addLog(`Submitting query for tenant "${tenant}" [${role}]...`, "info");
+            
+            try {
+                // Step 1: Call normal query endpoint to retrieve fast pipeline telemetry (routing, re-ranking)
+                const telRes = await fetch("/api/query", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ query, tenant_id: tenant, role })
+                });
+                const pipelineResult = await telRes.json();
+                
+                // Show latencies immediately
+                const lat = pipelineResult.latency_breakdown;
+                const tel = pipelineResult.telemetry;
+                
+                latencyCache.textContent = lat["Cache Check"] + " ms";
+                latencyRouting.textContent = lat["Routing"] !== undefined ? lat["Routing"] + " ms" : "0 ms";
+                latencyRetrieval.textContent = lat["Retrieval & Re-rank"] !== undefined ? lat["Retrieval & Re-rank"] + " ms" : "0 ms";
+                latencyWarmFetch.textContent = lat["Warm DB Fetch"] !== undefined ? lat["Warm DB Fetch"] + " ms" : "0 ms";
+                latencyStitch.textContent = lat["Stitching"] !== undefined ? lat["Stitching"] + " ms" : "0 ms";
+                latencyCompress.textContent = lat["Prompt Compression"] !== undefined ? lat["Prompt Compression"] + " ms" : "0 ms";
+                latencyTotal.textContent = tel.pipeline_total_ms + " ms";
+                
+                // Animate pipeline diagram
+                animatePipeline(pipelineResult.route_taken, pipelineResult.optimizations_used);
+
+                // Show compression statistics if active
+                if (pipelineResult.compression) {
+                    compressionSection.style.display = "block";
+                    const comp = pipelineResult.compression;
+                    compressionSavingsPct.textContent = comp.reduction_pct + "%";
+                    compressionBar.style.width = comp.reduction_pct + "%";
+                    compOriginalVal.textContent = comp.original_words;
+                    compCompressedVal.textContent = comp.compressed_words;
+                }
+                
+                // Step 2: Establish SSE Connection to stream the mock vLLM response
+                if (eventSource) {
+                    eventSource.close();
+                }
+                
+                streamText.innerHTML = "";
+                
+                const streamUrl = `/api/stream?query=${encodeURIComponent(query)}&tenant_id=${tenant}&role=${role}`;
+                eventSource = new EventSource(streamUrl);
+                
+                eventSource.onmessage = function(event) {
+                    const data = JSON.parse(event.data);
+                    
+                    if (data.type === "start") {
+                        responseMeta.textContent = `[${data.route}] TTFT: ${data.ttft_ms}ms | Generation: Speculative Decoding (90 tokens/sec)`;
+                        addLog(`vLLM stream started (TTFT: ${data.ttft_ms}ms)`, "success");
+                        
+                        // Render citations
+                        if (data.citations && data.citations.length > 0) {
+                            citationsDiv.style.display = "flex";
+                            data.citations.forEach(c => {
+                                citationsDiv.innerHTML += `
+                                    <span class="citation-tag">
+                                        <svg style="width:0.75rem;height:0.75rem;stroke:currentColor;fill:none;stroke-width:2;" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                        ${c}
+                                    </span>`;
+                            });
+                        }
+                    } else if (data.type === "token") {
+                        streamText.innerHTML += data.text;
+                    } else if (data.type === "done") {
+                        eventSource.close();
+                        sendBtn.disabled = false;
+                        sendBtn.querySelector("span").textContent = "Run Optimized Query";
+                        addLog("Generation complete. Writeback cached.", "success");
+                        fetchStats();
+                    }
+                };
+                
+                eventSource.onerror = function(err) {
+                    console.error("SSE Error:", err);
+                    eventSource.close();
+                    sendBtn.disabled = false;
+                    sendBtn.querySelector("span").textContent = "Run Optimized Query";
+                    addLog("SSE Streaming connection interrupted.", "error");
+                };
+                
+            } catch (err) {
+                console.error(err);
+                addLog("Failed to execute pipeline query.", "error");
+                sendBtn.disabled = false;
+                sendBtn.querySelector("span").textContent = "Run Optimized Query";
+            }
+        }
+
+        sendBtn.addEventListener("click", submitQuery);
+
+        // Ingest Document actions
+        openIngestModalBtn.addEventListener("click", () => {
+            ingestModal.classList.add("open");
+            // Reset tab state
+            tabText.click();
+        });
+        
+        closeIngestModalBtn.addEventListener("click", () => {
+            ingestModal.classList.remove("open");
+            selectedFile = null;
+            fileLabel.textContent = "Click to select or drop a PDF, DOCX, or text file";
+            ingestFileInput.value = "";
+        });
+        
+        submitIngestBtn.addEventListener("click", async () => {
+            if (activeTab === "text") {
+                const docName = ingestDocName.value.trim();
+                const content = ingestContent.value.trim();
+                if (!docName || !content) {
+                    alert("Please provide both a document name and raw text paragraphs.");
+                    return;
+                }
+                
+                try {
+                    submitIngestBtn.disabled = true;
+                    submitIngestBtn.textContent = "Chunking & Quantizing...";
+                    
+                    const res = await fetch("/api/ingest", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            doc_name: docName,
+                            tenant_id: "tenant_alpha",
+                            content: content
+                        })
+                    });
+                    
+                    const data = await res.json();
+                    addLog(`Ingested: ${docName}. Chunks saved to Hot (RAM) & Warm (Disk SQLite).`, "success");
+                    ingestModal.classList.remove("open");
+                    ingestContent.value = "";
+                    fetchStats();
+                } catch (err) {
+                    console.error(err);
+                    addLog("Failed to ingest document text.", "error");
+                } finally {
+                    submitIngestBtn.disabled = false;
+                    submitIngestBtn.textContent = "Ingest & Chunk";
+                }
+            } else {
+                // File upload
+                if (!selectedFile) {
+                    alert("Please select a file to upload.");
+                    return;
+                }
+                
+                try {
+                    submitIngestBtn.disabled = true;
+                    submitIngestBtn.textContent = "Parsing, Chunking & Quantizing...";
+                    
+                    const formData = new FormData();
+                    formData.append("file", selectedFile);
+                    formData.append("tenant_id", "tenant_alpha");
+                    
+                    addLog(`Uploading and parsing file: "${selectedFile.name}"...`, "info");
+                    
+                    const res = await fetch("/api/ingest-file", {
+                        method: "POST",
+                        body: formData
+                    });
+                    
+                    if (!res.ok) {
+                        const errData = await res.json();
+                        throw new Error(errData.detail || "File ingestion failed.");
+                    }
+                    
+                    const data = await res.json();
+                    addLog(`Ingested File: ${data.message} parsed ${data.paragraphs_ingested} sections.`, "success");
+                    
+                    // Reset modal
+                    ingestModal.classList.remove("open");
+                    selectedFile = null;
+                    fileLabel.textContent = "Click to select or drop a PDF, DOCX, or text file";
+                    ingestFileInput.value = "";
+                    
+                    fetchStats();
+                } catch (err) {
+                    console.error(err);
+                    addLog(`Failed to ingest file: ${err.message}`, "error");
+                    alert(`Ingestion failed: ${err.message}`);
+                } finally {
+                    submitIngestBtn.disabled = false;
+                    submitIngestBtn.textContent = "Ingest & Chunk";
+                }
+            }
+        });
+
+        // Cache & Reset database actions
+        clearCacheBtn.addEventListener("click", async () => {
+            try {
+                const res = await fetch("/api/cache/clear", { method: "POST" });
+                const data = await res.json();
+                addLog("Multi-Tenant Semantic Cache cleared.", "warn");
+                fetchStats();
+            } catch (err) {
+                addLog("Failed to clear cache.", "error");
+            }
+        });
+
+        resetDbBtn.addEventListener("click", async () => {
+            if (confirm("Reset database? This will clear all data and reinstate the default specification docs.")) {
+                try {
+                    const res = await fetch("/api/reset", { method: "POST" });
+                    const data = await res.json();
+                    addLog("Database reset to defaults.", "warn");
+                    clearProcessLights();
+                    placeholder.style.display = "flex";
+                    streamText.style.display = "none";
+                    citationsDiv.style.display = "none";
+                    fetchStats();
+                } catch (err) {
+                    addLog("Failed to reset database.", "error");
+                }
+            }
+        });
+
+        // Initialize Stats on load
+        fetchStats();
+    </script>
+</body>
+</html>
